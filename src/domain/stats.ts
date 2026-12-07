@@ -1,0 +1,79 @@
+import { addLocalDays, localDateFromString, localDateString } from "./dates";
+import { getPracticeDates } from "./mandala";
+import type { Practice, Session } from "./types";
+
+/** Dashboard values derived from the distinct days that contain practice. */
+export interface JourneyStats {
+  /** One-based current cycle number. */
+  cycle: number;
+  /** Number of distinct practice days in the current cycle. */
+  dayInCycle: number;
+  /** Number of days remaining before the next cycle. */
+  daysLeft: number;
+  /** Percentage of the current cycle completed. */
+  cyclePercent: number;
+  /** Percentage of the nine-cycle journey completed. */
+  journeyPercent: number;
+  /** Number of distinct calendar days with any active practice. */
+  practiceDays: number;
+}
+
+/**
+ * Calculates the 40-day cycle and nine-cycle journey progression.
+ * @param sessions Active and deleted records to analyze; deleted records are ignored.
+ * @returns Dashboard cycle, day, remaining-day, and percentage values.
+ */
+export function calculateJourneyStats(sessions: readonly Session[]): JourneyStats {
+  // Issue: seeded demo data obscured how the original dashboard handles cycle boundaries.
+  // Rule: count 40 distinct practice days per cycle and divide completed cycles by nine.
+  // Analysis: the prototype did not cap cycle number or journey percentage after cycle nine.
+  // Conclusion: preserve the original floor-based calculations, including progress beyond 100%.
+  const practiceDays = getPracticeDates(sessions).length;
+  const completedCycles = Math.floor(practiceDays / 40);
+  const daysInCurrentCycle = practiceDays % 40;
+  return {
+    cycle: completedCycles + 1,
+    dayInCycle: daysInCurrentCycle || 1,
+    daysLeft: 40 - daysInCurrentCycle,
+    cyclePercent: Math.floor((daysInCurrentCycle / 40) * 100),
+    journeyPercent: Math.floor((completedCycles / 9) * 100),
+    practiceDays,
+  };
+}
+
+/**
+ * Counts consecutive dates ending today or, if absent, yesterday.
+ * @param sessions Records considered for the streak.
+ * @param practice Optional practice filter for per-practice streaks.
+ * @param now Current device-local time used as the streak endpoint.
+ * @returns Number of consecutive local calendar dates.
+ */
+export function calculateStreak(
+  sessions: readonly Session[],
+  practice?: Practice,
+  now: Date = new Date(),
+): number {
+  const practicedDates = new Set(
+    sessions
+      .filter((session) => session.deletedAt === null && (!practice || session.practice === practice))
+      .map((session) => session.date),
+  );
+  let date = localDateString(now);
+  if (!practicedDates.has(date)) date = localDateString(addLocalDays(now, -1));
+
+  let streak = 0;
+  for (let index = 0; index < 400 && practicedDates.has(date); index += 1) {
+    streak += 1;
+    date = localDateString(addLocalDays(localDateFromString(date), -1));
+  }
+  return streak;
+}
+
+/**
+ * Returns active records only so screens and exports cannot count tombstones.
+ * @param sessions Stored active and deleted records.
+ * @returns A new array containing only non-deleted sessions.
+ */
+export function activeSessions(sessions: readonly Session[]): Session[] {
+  return sessions.filter((session) => session.deletedAt === null);
+}
