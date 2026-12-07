@@ -1,12 +1,15 @@
 export const aboutPractice = `
   <h2 id="about-practice-heading">About the practice</h2>
+  <p>This application is a record of my own daily sadhana. I received initiation into Shambhavi Mahamudra Kriya in November 2025 and have kept the practice since, adding other practices along the way. Each part of this tracker holds one of them, recorded the way I keep it.</p>
+  <p>It is not a training application. The practices it tracks are meant to be learned from qualified teachers, and the guided Shambhavi practice is for those already initiated. If you practise as well, you are welcome to use it to keep your own record.</p>
+
   <h3>The daily rhythm</h3>
   <dl>
     <div><dt>MS</dt><dd>Morning session of Shambhavi Mahamudra Kriya</dd></div>
     <div><dt>Isha</dt><dd>Isha Kriya, practised between the two Shambhavi sessions</dd></div>
     <div><dt>ES</dt><dd>Evening session of Shambhavi Mahamudra Kriya</dd></div>
   </dl>
-  <p>This tracker follows one practitioner's rhythm: Shambhavi to open and close the day, with Isha Kriya in between.</p>
+  <p>I open and close each day with Shambhavi, with Isha Kriya in between.</p>
 
   <h3>Reading the mandala</h3>
   <p>In this tradition, a mandala is a 40-day cycle of practice. Each circle is one day of the current cycle. Gold marks a complete day: both Shambhavi sessions and Isha Kriya. Every other colour shows which parts of that day's practice were done. Nine mandalas make up the full journey.</p>
@@ -21,6 +24,9 @@ export const aboutPractice = `
   <h3>What research has found</h3>
   <p>In a 2017 study, 142 people who learned Shambhavi Mahamudra Kriya reported lower perceived stress and higher general well-being after six weeks of daily practice. A 2025 study found that reduced stress, better sleep and greater mindfulness held for at least a year with continued practice. Experiences may vary from person to person.</p>
   <p class="about-sources"><a href="https://pubmed.ncbi.nlm.nih.gov/29228793/" target="_blank" rel="noopener noreferrer">Peterson et al., 2017</a> <a href="https://www.frontiersin.org/articles/10.3389/fpsyg.2025.1436910/full" target="_blank" rel="noopener noreferrer">Swaminathan et al., 2025</a></p>
+
+  <h3>A record of your own</h3>
+  <p>If your practice has a shape of its own and you would like to keep it digitally, I can help you design and build an application around it. Write to me at <a href="mailto:iain@safe-passage-strategies.com">iain@safe-passage-strategies.com</a>.</p>
 `;
 
 export const initiationNotice = `This guided practice is for practitioners already initiated into Shambhavi Mahamudra Kriya. To receive initiation, see <a href="https://isha.sadhguru.org/IE" target="_blank" rel="noopener noreferrer">Inner Engineering</a>.`;
