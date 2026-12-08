@@ -2,6 +2,11 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { siteContentPlugin } from "./tools/site-build";
 
+/** Navigation URLs eligible for the app-shell fallback, including query strings. */
+export const navigationFallbackAllowlist = [
+  /^\/yoga-sadhana-tracker-v2\/(?:index\.html)?(?:\?.*)?$/,
+];
+
 /** Configures the production site path and offline application shell. */
 export default defineConfig({
   base: "/yoga-sadhana-tracker-v2/",
@@ -41,7 +46,11 @@ export default defineConfig({
         // Analysis: large audio files would delay installation and consume offline storage.
         // Conclusion: exclude the public audio folder and all MP3 files from precaching.
         globIgnores: ["**/audio/**", "**/*.mp3"],
-        navigateFallbackDenylist: [/\/privacy\.html$/],
+        // Issue: navigation fallback can replace real files, including the sitemap, with the app.
+        // Rule: serve the app fallback only for its root and index.html addresses.
+        // Analysis: an allowlist leaves every other present or future file on its own route.
+        // Conclusion: restrict fallback matching while preserving precached offline pages.
+        navigateFallbackAllowlist: navigationFallbackAllowlist,
         runtimeCaching: [
           // Issue: third-party analytics scripts must work online without being stored offline.
           // Rule: force both analytics script origins through the network-only handler.
