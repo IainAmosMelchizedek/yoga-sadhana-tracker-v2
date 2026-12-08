@@ -24,6 +24,16 @@ npm run build
 
 The production files are written to `dist/`. To check the installable app in a browser, serve that directory over HTTP; service workers do not run from `file://`.
 
+## Analytics, privacy, and search metadata
+
+The app and `privacy.html` include the Google tag manager script ID `GTM-5S6WGXX9` and Microsoft Clarity project ID `zpmkhfaozv` in their document heads. Analytics snippets live in each HTML page. The tracker continues to operate if these third-party scripts are blocked or unavailable; Workbox uses `NetworkOnly` for both analytics script URLs and does not precache them.
+
+The separate Privacy page is linked from the footer and is also precached as a static page for offline access. Session notes, edit notes, recent-session lists, and commitment history carry `data-clarity-mask="true"`; these personal practice records must never be shown in Clarity recordings. Do not remove or move the masking attributes from these elements.
+
+The Vite build injects About panel HTML from `src/content/about.ts` so the page includes that content before JavaScript executes. The build also generates `sitemap.xml` with the tracker and Privacy page URLs and the build date. The public IndexNow key is `9ccc4cd355fa8609cbf0ae2cd5d63adc`, stored in `public/9ccc4cd355fa8609cbf0ae2cd5d63adc.txt`. After a successful Pages deployment, the `indexnow` workflow job checks that the key file is reachable and submits both page URLs to IndexNow; a failed ping is reported as a warning and does not fail deployment. IndexNow notifies Bing and the search engines it powers, along with services such as Yandex and Seznam. Google does not participate in IndexNow.
+
+One-time owner steps: add `https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/` to Google Search Console and Bing Webmaster Tools, then submit `https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/sitemap.xml` in each service. Do not add `robots.txt` to this repository: search engines read that file from the domain root (`https://iainamosmelchizedek.github.io/robots.txt`), which this repository does not control.
+
 ## Project structure
 
 ```text

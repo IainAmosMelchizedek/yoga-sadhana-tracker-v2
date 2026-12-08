@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -54,3 +54,53 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # IndexNow notifies Bing and engines it powers plus others such as Yandex and Seznam.
+  # Google does not participate; Google learns through the sitemap and its own recrawling.
+  indexnow:
+    needs: deploy
+    if: needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the deployed IndexNow key file
+        id: key
+        env:
+          INDEXNOW_KEY: 9ccc4cd355fa8609cbf0ae2cd5d63adc
+          KEY_URL: https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/9ccc4cd355fa8609cbf0ae2cd5d63adc.txt
+        run: |
+          # Issue: Pages may take time to serve newly deployed static files.
+          # Rule: do not ping IndexNow until the public key URL returns the expected key.
+          # Analysis: IndexNow validates key ownership by fetching this exact file.
+          # Conclusion: retry briefly, then warn without failing the successful deployment.
+          for attempt in $(seq 1 24); do
+            status=$(curl --silent --output /tmp/indexnow-key --write-out '%{http_code}' --max-time 3 "$KEY_URL" || true)
+            if [ "$status" = "200" ] && [ "$(cat /tmp/indexnow-key)" = "$INDEXNOW_KEY" ]; then
+              echo "reachable=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Key file not ready (attempt $attempt/24, HTTP $status)."
+            sleep 2
+          done
+          echo "reachable=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::IndexNow key file was not reachable after 2 minutes; skipping the ping."
+
+      - name: Notify search engines through IndexNow
+        if: steps.key.outputs.reachable == 'true'
+        env:
+          INDEXNOW_KEY: 9ccc4cd355fa8609cbf0ae2cd5d63adc
+          KEY_URL: https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/9ccc4cd355fa8609cbf0ae2cd5d63adc.txt
+        run: |
+          # IndexNow notifies Bing and engines it powers plus others such as Yandex and Seznam.
+          # Google does not participate; Google learns through the submitted sitemap and recrawling.
+          payload=$(printf '{"host":"iainamosmelchizedek.github.io","key":"%s","keyLocation":"%s","urlList":["https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/","https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/privacy.html"]}' "$INDEXNOW_KEY" "$KEY_URL")
+          if status=$(curl --silent --show-error --output /tmp/indexnow-response --write-out '%{http_code}' --max-time 30 --request POST --header 'Content-Type: application/json; charset=utf-8' --data "$payload" https://api.indexnow.org/indexnow); then
+            :
+          else
+            status=000
+          fi
+          echo "IndexNow HTTP status: $status"
+          if [ "$status" = "200" ] || [ "$status" = "202" ]; then
+            echo "IndexNow accepted the URL submission."
+          else
+            echo "::warning::IndexNow ping failed or was not accepted (HTTP $status); the deployed site is unaffected."
+          fi

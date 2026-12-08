@@ -1,11 +1,54 @@
 <!doctype html>
 <html lang="en">
   <head>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5S6WGXX9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+<script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "zpmkhfaozv");
+</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#060D1F" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Yoga Sadhana Tracker</title>
+    <title>Yoga Sadhana Tracker — Iain Melchizedek</title>
+    <meta name="description" content="Yoga Sadhana Tracker by Iain Melchizedek: a record of daily sadhana — Shambhavi Mahamudra Kriya, Isha Kriya and Sodarshan Chakra Kriya — with guided practice, mandala cycles and commitments." />
+    <meta name="author" content="Iain Melchizedek" />
+    <link rel="canonical" href="https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/" />
+    <meta property="og:title" content="Yoga Sadhana Tracker — Iain Melchizedek" />
+    <meta property="og:description" content="Yoga Sadhana Tracker by Iain Melchizedek: a record of daily sadhana — Shambhavi Mahamudra Kriya, Isha Kriya and Sodarshan Chakra Kriya — with guided practice, mandala cycles and commitments." />
+    <meta property="og:url" content="https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Yoga Sadhana Tracker" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Yoga Sadhana Tracker — Iain Melchizedek" />
+    <meta name="twitter:description" content="Yoga Sadhana Tracker by Iain Melchizedek: a record of daily sadhana — Shambhavi Mahamudra Kriya, Isha Kriya and Sodarshan Chakra Kriya — with guided practice, mandala cycles and commitments." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Yoga Sadhana Tracker",
+        "url": "https://iainamosmelchizedek.github.io/yoga-sadhana-tracker-v2/",
+        "applicationCategory": "HealthApplication",
+        "operatingSystem": "Any",
+        "author": {
+          "@type": "Person",
+          "name": "Iain Melchizedek"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Safe Passage Strategies",
+          "url": "https://safe-passage-strategies.com/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div class="app-shell">
@@ -77,12 +120,13 @@
               <button class="button" type="button" data-record="morning">Record Morning Session (MS)</button>
               <button class="button" type="button" data-record="evening">Record Evening Session (ES)</button>
             </div>
+            <!-- Issue: session notes and details are private practice records. Rule: mask note inputs, edit notes, recent sessions, and commitment history. Analysis: Clarity recordings must never expose their text. Conclusion: keep data-clarity-mask on every personal practice-data region. -->
             <form class="session-form" id="shambhavi-form" hidden>
               <h3>Record Session Details</h3>
               <div class="form-group"><label for="shambhavi-session-type">Session Type</label><input id="shambhavi-session-type" type="text" readonly /></div>
               <div class="form-group"><label for="shambhavi-datetime">Date &amp; Time</label><input id="shambhavi-datetime" type="datetime-local" required /></div>
               <div class="form-group"><label for="shambhavi-version">Practice Version</label><select id="shambhavi-version"><option value="full">Full Practice (40 min with preparatory asanas)</option><option value="core">Core Practice (21 min without preparatory asanas)</option></select></div>
-              <div class="form-group"><label for="shambhavi-notes">Notes, Visions, or Insights</label><textarea id="shambhavi-notes" placeholder="Record any experiences..."></textarea></div>
+              <div class="form-group"><label for="shambhavi-notes">Notes, Visions, or Insights</label><textarea id="shambhavi-notes" data-clarity-mask="true" placeholder="Record any experiences..."></textarea></div>
               <div class="button-row"><button class="button" type="submit">Save Session</button><button class="button secondary" type="button" data-cancel>Cancel</button></div>
             </form>
             <section class="panel guided-section">
@@ -101,7 +145,7 @@
                 <p class="audio-status" id="audio-status" role="status" aria-live="polite"></p>
               </div>
             </section>
-            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="shambhavi-session-list"></div></section>
+            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="shambhavi-session-list" data-clarity-mask="true"></div></section>
           </section>
         </section>
         <section id="isha" class="tab-panel" role="tabpanel" aria-labelledby="tab-isha" hidden>
@@ -113,7 +157,7 @@
               <h3>Record Session Details</h3>
               <div class="form-group"><label for="isha-datetime">Date &amp; Time</label><input id="isha-datetime" type="datetime-local" required /></div>
               <div class="form-group"><label for="isha-duration">Session Duration</label><input id="isha-duration" type="text" value="15 minutes" readonly /></div>
-              <div class="form-group"><label for="isha-notes">Notes, Visions, or Insights</label><textarea id="isha-notes" placeholder="Record any experiences..."></textarea></div>
+              <div class="form-group"><label for="isha-notes">Notes, Visions, or Insights</label><textarea id="isha-notes" data-clarity-mask="true" placeholder="Record any experiences..."></textarea></div>
               <div class="button-row"><button class="button" type="submit">Save Session</button><button class="button secondary" type="button" data-cancel>Cancel</button></div>
             </form>
             <section class="panel guided-section">
@@ -125,7 +169,7 @@
                 <p class="audio-status" id="isha-audio-status" role="status" aria-live="polite"></p>
               </div>
             </section>
-            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="isha-session-list"></div></section>
+            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="isha-session-list" data-clarity-mask="true"></div></section>
           </section>
         </section>
         <section id="sodarshan" class="tab-panel" role="tabpanel" aria-labelledby="tab-sodarshan" hidden>
@@ -151,7 +195,7 @@
                 <h3>Record Session Details</h3>
                 <div class="form-group"><label for="sodarshan-length">Length</label><select id="sodarshan-length"><option value="16">16 minutes</option><option value="32">32 minutes</option><option value="62">62 minutes</option></select></div>
                 <div class="form-group"><label for="sodarshan-datetime">Date &amp; time</label><input id="sodarshan-datetime" type="datetime-local" required /></div>
-                <div class="form-group"><label for="sodarshan-notes">Notes</label><textarea id="sodarshan-notes" placeholder="Example: 12 pumps per round, building to 16 · deep navel pulls · heat at the root, tension in the solar plexus released · colors behind the eyes"></textarea></div>
+                <div class="form-group"><label for="sodarshan-notes">Notes</label><textarea id="sodarshan-notes" data-clarity-mask="true" placeholder="Example: 12 pumps per round, building to 16 · deep navel pulls · heat at the root, tension in the solar plexus released · colors behind the eyes"></textarea></div>
                 <div class="button-row"><button class="button" type="submit">Save Session</button><button class="button secondary" type="button" data-cancel>Cancel</button></div>
               </form>
             </section>
@@ -184,20 +228,21 @@
                 <div class="form-group" id="custom-commitment-days-group" hidden><label for="custom-commitment-days">Custom days (1–365)</label><input id="custom-commitment-days" type="number" min="1" max="365" value="40" /></div>
                 <div class="button-row"><button class="button" type="submit">Begin commitment</button><button class="button secondary" type="button" data-cancel>Cancel</button></div>
               </form>
-              <div class="past-commitments"><h4>Past commitments</h4><div id="past-commitments"></div></div>
+              <div class="past-commitments" data-clarity-mask="true"><h4>Past commitments</h4><div id="past-commitments"></div></div>
             </section>
             <details class="panel how-practice-section" id="sodarshan-how-practice">
               <summary id="sodarshan-how-practice-summary"></summary>
               <div class="sodarshan-timetable" id="sodarshan-timetable"></div>
               <div class="sodarshan-guide" id="sodarshan-guide"></div>
             </details>
-            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="sodarshan-session-list"></div></section>
+            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="sodarshan-session-list" data-clarity-mask="true"></div></section>
           </section>
         </section>
       </main>
       <footer class="app-footer">
         <p>© 2027 Iain Melchizedek.</p>
         <p>Designed and deployed by <a href="https://safe-passage-strategies.com/" target="_blank" rel="noopener noreferrer">Safe Passage Strategies</a>.</p>
+        <p><a href="privacy.html">Privacy</a> · <a href="sitemap.xml">Sitemap</a></p>
       </footer>
     </div>
     <dialog id="edit-dialog" class="edit-dialog">
@@ -210,7 +255,7 @@
         <div class="form-group" id="edit-version-group"><label for="edit-version">Practice Version</label><select id="edit-version"><option value="full">Full Practice (40 min with preparatory asanas)</option><option value="core">Core Practice (21 min without preparatory asanas)</option></select></div>
         <div class="form-group" id="edit-sodarshan-length-group" hidden><label for="edit-sodarshan-length">Length</label><select id="edit-sodarshan-length"><option value="16">16 minutes</option><option value="32">32 minutes</option><option value="62">62 minutes</option></select></div>
         <div class="form-group"><label for="edit-duration">Session Duration</label><input id="edit-duration" type="text" readonly /></div>
-        <div class="form-group"><label for="edit-notes">Notes</label><textarea id="edit-notes"></textarea></div>
+        <div class="form-group"><label for="edit-notes">Notes</label><textarea id="edit-notes" data-clarity-mask="true"></textarea></div>
         <div class="button-row"><button class="button" type="submit">Save Changes</button><button class="button secondary" id="close-edit" type="button">Cancel</button></div>
       </form>
     </dialog>
