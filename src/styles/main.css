@@ -623,6 +623,169 @@ input[readonly] {
   gap: 8px;
 }
 
+.manual-section,
+.sodarshan-stats-section,
+.progression-section,
+.commitment-section,
+.how-practice-section {
+  margin-top: 22px;
+  background: var(--raised-panel);
+}
+
+.manual-section > h3,
+.sodarshan-stats-section > h3,
+.progression-section > h3,
+.commitment-section > h3 {
+  text-align: center;
+}
+
+.sodarshan-stat-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 16px;
+}
+
+.sodarshan-length-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  color: var(--muted-text);
+}
+
+.sodarshan-length-totals p {
+  margin: 0;
+}
+
+.sodarshan-length-totals strong {
+  color: var(--accent);
+}
+
+.progression-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.progression-step {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  text-align: center;
+}
+
+.progression-step h4 {
+  margin: 0 0 10px;
+}
+
+.progression-step p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.progression-step.reached h4 {
+  color: var(--accent);
+}
+
+.progression-step.muted {
+  color: var(--muted-text);
+  opacity: 0.72;
+}
+
+.commitment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18px, 1fr));
+  gap: 6px;
+  margin: 16px 0;
+}
+
+.commitment-day {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--mandala-empty-border);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.commitment-day.complete {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.commitment-day.missed {
+  border-width: 1px;
+  border-color: var(--muted-text);
+  background: var(--raised-panel);
+}
+
+.commitment-day.today {
+  border: 2px solid var(--accent);
+  background: transparent;
+}
+
+.commitment-day.future {
+  border-color: var(--mandala-empty-border);
+  background: transparent;
+}
+
+.past-commitments {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.past-commitments h4 {
+  margin-bottom: 10px;
+}
+
+.past-commitment-line {
+  margin: 6px 0;
+  color: var(--muted-text);
+}
+
+.how-practice-section summary {
+  color: var(--accent);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sodarshan-timetable {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.sodarshan-timetable-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sodarshan-timetable-table th,
+.sodarshan-timetable-table td {
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sodarshan-timetable-table th {
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.sodarshan-guide > section {
+  margin-top: 22px;
+}
+
+.sodarshan-guide h3,
+.sodarshan-guide h4 {
+  margin-bottom: 8px;
+}
+
+.sodarshan-guide li {
+  margin: 4px 0;
+}
+
 .no-sessions-message {
   padding: 18px;
   text-align: center;
@@ -700,6 +863,24 @@ a {
   .stat-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .sodarshan-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .progression-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .commitment-grid {
+    grid-template-columns: repeat(auto-fill, minmax(16px, 1fr));
+    gap: 4px;
+  }
+
+  .commitment-day {
+    width: 16px;
+    height: 16px;
   }
 
   .stat-card {

@@ -14,7 +14,9 @@ export function renderRecentSessions(
   sessions: readonly Session[],
   today: string,
 ): void {
-  const listId = practice === "shambhavi" ? "shambhavi-session-list" : "isha-session-list";
+  const listId = practice === "shambhavi"
+    ? "shambhavi-session-list"
+    : practice === "isha" ? "isha-session-list" : "sodarshan-session-list";
   const list = byId(listId);
   const dates = new Set([today, previousDate(today), twoDaysAgo(today)]);
   const recent = sessions
@@ -51,7 +53,7 @@ function createSessionItem(session: Session): HTMLElement {
   const time = localDateTimeFromString(session.datetime);
   const practiceLabel = session.practice === "shambhavi"
     ? session.sessionType === "morning" ? "Morning (MS)" : "Evening (ES)"
-    : "Isha Kriya";
+    : session.practice === "isha" ? "Isha Kriya" : "Sodarshan Chakra Kriya";
   date.textContent = `${time.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
@@ -59,9 +61,12 @@ function createSessionItem(session: Session): HTMLElement {
   })} - ${practiceLabel}`;
   const details = document.createElement("div");
   details.className = "session-item-details";
+  const timeLabel = time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const description = session.practice === "shambhavi"
-    ? `Time: ${time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} | Version: ${session.version === "full" ? "Full" : "Core"}`
-    : `Time: ${time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    ? `Time: ${timeLabel} | Version: ${session.version === "full" ? "Full" : "Core"}`
+    : session.practice === "isha"
+      ? `Time: ${timeLabel}`
+      : `Time: ${timeLabel} | Length: ${session.lengthMinutes} min | Source: ${session.source}`;
   const note = session.notes
     ? ` | Notes: ${session.notes.length > 30 ? `${session.notes.slice(0, 30)}...` : session.notes}`
     : "";

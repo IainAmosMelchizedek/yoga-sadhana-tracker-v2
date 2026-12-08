@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadOrMigrate, STORAGE_KEYS } from "../src/storage/migration";
-import { MemoryStorage } from "./helpers";
+import { makeSession, MemoryStorage } from "./helpers";
 
 describe("prototype migration", () => {
   it("drops demo IDs only inside the seeded date range and retains real and out-of-range records", () => {
@@ -56,6 +56,8 @@ describe("prototype migration", () => {
     expect(migrated.sessions[0].date).toBe("2025-11-16");
     expect(migrated.sessions[0].datetime).toBe("2025-11-16T21:15");
     expect(migrated.sessions[0].practice).toBe("shambhavi");
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.commitments).toEqual([]);
     expect(storage.getItem(STORAGE_KEYS.oldShambhavi)).toBe(oldShambhavi);
     expect(storage.getItem(STORAGE_KEYS.oldIsha)).toBe(oldIsha);
     expect(storage.getItem(STORAGE_KEYS.migrated)).toBe("true");
@@ -88,5 +90,15 @@ describe("prototype migration", () => {
       }]),
     });
     expect(loadOrMigrate(storage).sessions).toEqual([]);
+  });
+
+  it("migrates schema v1 on first open without changing any saved session fields", () => {
+    const saved = makeSession({ id: "saved-v1" });
+    const storage = new MemoryStorage({
+      [STORAGE_KEYS.document]: JSON.stringify({ schemaVersion: 1, sessions: [saved] }),
+    });
+    const migrated = loadOrMigrate(storage, new Date("2026-01-20T12:00:00.000Z"));
+    expect(migrated).toEqual({ schemaVersion: 2, sessions: [saved], commitments: [] });
+    expect(JSON.parse(storage.getItem(STORAGE_KEYS.document) ?? "{}")).toEqual(migrated);
   });
 });

@@ -3,8 +3,9 @@ import type { Session } from "../domain/types";
 /**
  * Future server-backed synchronization boundary. A real provider plugs in here so
  * screens continue using repositories while sync transports changes and cursors.
- * `push` will upload modified records and deletion tombstones; `pull` will retrieve
- * remote changes after the supplied cursor; `status` will report service availability.
+ * `push` will upload modified session records and deletion tombstones; commitments
+ * will sync the same way as sessions in the future. `pull` will retrieve remote
+ * changes after the supplied cursor; `status` will report service availability.
  */
 export interface SyncProvider {
   /**

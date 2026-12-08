@@ -8,9 +8,21 @@ import {
 } from "../src/domain/dates";
 import { hasShambhaviDuplicate } from "../src/domain/duplicates";
 import { getDayStatus, getCurrentCycleDates } from "../src/domain/mandala";
-import { activeSessions, calculateJourneyStats, calculateStreak } from "../src/domain/stats";
+import {
+  activeSessions,
+  calculateHomeDashboard,
+  calculateJourneyStats,
+  calculateStreak,
+  homeSessions,
+} from "../src/domain/stats";
+import {
+  calculateSodarshanStats,
+  getCommitmentProgress,
+  getSodarshanProgression,
+} from "../src/domain/sodarshan";
+import { getSodarshanTimetable } from "../src/content/sodarshan";
 import type { Session } from "../src/domain/types";
-import { makeSession } from "./helpers";
+import { makeCommitment, makeSession } from "./helpers";
 
 process.env.TZ = "America/Detroit";
 
@@ -66,6 +78,130 @@ describe("practice journey stats", () => {
     expect(getCurrentCycleDates([deleted])).toEqual([]);
     expect(calculateJourneyStats([deleted]).practiceDays).toBe(0);
   });
+
+  it("keeps every Home dashboard value and mandala circle unchanged by Sodarshan", () => {
+    const home = [
+      makeSession({ id: "shambhavi", date: "2026-01-15" }),
+      makeSession({ id: "isha", practice: "isha", date: "2026-01-14" }),
+    ];
+    const sodarshan = makeSession({
+      id: "sodarshan-only",
+      practice: "sodarshan",
+      date: "2026-01-13",
+      lengthMinutes: 62,
+    });
+    const combined = [...home, sodarshan];
+    expect(calculateHomeDashboard(combined)).toEqual(calculateHomeDashboard(home));
+    expect(homeSessions(combined)).toEqual(home);
+    expect(homeSessions(combined)).toHaveLength(2);
+    expect(calculateJourneyStats(combined)).toEqual(calculateJourneyStats(home));
+    expect(getCurrentCycleDates(combined)).toEqual(getCurrentCycleDates(home));
+    expect(getDayStatus("2026-01-13", combined)).toBe("empty");
+    expect(getDayStatus("2026-01-13", home)).toBe("empty");
+    expect(homeSessions(combined).filter((session) => session.practice === "shambhavi")).toHaveLength(1);
+    expect(homeSessions(combined).filter((session) => session.practice === "isha")).toHaveLength(1);
+    expect(homeSessions([sodarshan])).toEqual([]);
+    expect(calculateJourneyStats([sodarshan]).practiceDays).toBe(0);
+    expect(getCurrentCycleDates([sodarshan])).toEqual([]);
+  });
+});
+
+describe("Sodarshan stats and progression", () => {
+  it("counts Sodarshan streak, sessions, minutes, lengths, and last date only", () => {
+    const now = new Date(2026, 0, 15, 12);
+    const sessions = [
+      makeSession({ id: "today-16", practice: "sodarshan", date: "2026-01-15", lengthMinutes: 16 }),
+      makeSession({ id: "yesterday-32", practice: "sodarshan", date: "2026-01-14", lengthMinutes: 32 }),
+      makeSession({ id: "two-days-62", practice: "sodarshan", date: "2026-01-13", lengthMinutes: 62 }),
+      makeSession({ id: "other", practice: "isha", date: "2026-01-15" }),
+      makeSession({
+        id: "deleted",
+        practice: "sodarshan",
+        date: "2026-01-12",
+        deletedAt: "2026-01-13T00:00:00Z",
+      }),
+    ];
+    expect(calculateSodarshanStats(sessions, now)).toEqual({
+      streak: 3,
+      totalSessions: 3,
+      totalMinutes: 110,
+      counts: { 16: 1, 32: 1, 62: 1 },
+      lastDate: "2026-01-15",
+    });
+  });
+
+  it("returns each progression length's count and first/most recent dates", () => {
+    const sessions = [
+      makeSession({ id: "first-16", practice: "sodarshan", date: "2026-01-12", lengthMinutes: 16 }),
+      makeSession({ id: "last-16", practice: "sodarshan", date: "2026-01-15", lengthMinutes: 16 }),
+      makeSession({ id: "32", practice: "sodarshan", date: "2026-01-14", lengthMinutes: 32 }),
+    ];
+    expect(getSodarshanProgression(sessions)).toEqual([
+      { lengthMinutes: 16, sessions: 2, firstDate: "2026-01-12", lastDate: "2026-01-15", reached: true },
+      { lengthMinutes: 32, sessions: 1, firstDate: "2026-01-14", lastDate: "2026-01-14", reached: true },
+      { lengthMinutes: 62, sessions: 0, firstDate: null, lastDate: null, reached: false },
+    ]);
+  });
+});
+
+describe("Sodarshan commitments and timetable", () => {
+  it("assigns complete, missed, today, and future days using the minimum length rule", () => {
+    const commitment = makeCommitment({
+      lengthMinutes: 32,
+      days: 4,
+      startDate: "2026-01-12",
+    });
+    const sessions = [
+      makeSession({ id: "long-enough", practice: "sodarshan", date: "2026-01-12", lengthMinutes: 62 }),
+      makeSession({ id: "too-short", practice: "sodarshan", date: "2026-01-13", lengthMinutes: 16 }),
+    ];
+    const progress = getCommitmentProgress(commitment, sessions, "2026-01-14");
+    expect(progress.days.map((day) => day.state)).toEqual([
+      "complete",
+      "missed",
+      "today",
+      "future",
+    ]);
+    expect(progress.daysCompleted).toBe(1);
+    expect(progress.dayNumber).toBe(3);
+    expect(progress.active).toBe(true);
+    expect(progress.finished).toBe(false);
+  });
+
+  it("marks the final day passed as finished and respects early ending", () => {
+    const sessions = [
+      makeSession({ id: "completed", practice: "sodarshan", date: "2026-01-01", lengthMinutes: 32 }),
+      makeSession({ id: "after-end", practice: "sodarshan", date: "2026-01-03", lengthMinutes: 62 }),
+    ];
+    const finished = getCommitmentProgress(
+      makeCommitment({ lengthMinutes: 32, days: 2 }),
+      sessions,
+      "2026-01-03",
+    );
+    expect(finished.finished).toBe(true);
+    expect(finished.active).toBe(false);
+    expect(finished.daysCompleted).toBe(1);
+    const ended = getCommitmentProgress(
+      makeCommitment({
+        lengthMinutes: 32,
+        days: 10,
+        endedAt: "2026-01-02T18:00:00.000Z",
+      }),
+      sessions,
+      "2026-01-03",
+    );
+    expect(ended.finished).toBe(true);
+    expect(ended.active).toBe(false);
+    expect(ended.daysCompleted).toBe(1);
+  });
+
+  it.each([
+    [16, ["0:00", "0:03", "0:27", "16 min", "16:27", "3 min", "19:27"]],
+    [32, ["0:00", "0:03", "0:27", "32 min", "32:27", "3 min", "35:27"]],
+    [62, ["0:00", "0:03", "0:27", "62 min", "62:27", "3 min", "65:27"]],
+  ] as const)("computes timetable offsets for %i minutes", (length, expected) => {
+    expect(getSodarshanTimetable(length).map((row) => row.time)).toEqual(expected);
+  });
 });
 
 describe("mandala statuses", () => {
@@ -105,6 +241,19 @@ describe("CSV and duplicate rules", () => {
   it("excludes deleted sessions from exports", () => {
     const deleted = makeSession({ deletedAt: "2026-01-16T02:15:00.000Z" });
     expect(buildCsv([deleted], "all")).toBe("Type,Date,Time,Details,Notes\r\n");
+  });
+
+  it("escapes notes in the Sodarshan CSV export", () => {
+    const session = makeSession({
+      id: "sodarshan-csv",
+      practice: "sodarshan",
+      lengthMinutes: 32,
+      source: "manual",
+      notes: 'pumps, "steady"\nrelease',
+    });
+    const csv = buildCsv([session], "sodarshan");
+    expect(csv).toContain("Date,Time,Length (minutes),Source,Notes\r\n");
+    expect(csv).toContain('32,manual,"pumps, ""steady""\nrelease"\r\n');
   });
 
   it("rejects a second active Shambhavi session of the same type and date", () => {

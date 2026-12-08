@@ -4,7 +4,7 @@ import { getCurrentCycleDates, getDayStatus } from "../src/domain/mandala";
 import { activeSessions, calculateJourneyStats, calculateStreak } from "../src/domain/stats";
 import { LocalStorageRepository } from "../src/storage/LocalStorageRepository";
 import { parseSessionDocument } from "../src/storage/validation";
-import { MemoryStorage, makeDocument, makeSession } from "./helpers";
+import { MemoryStorage, makeCommitment, makeDocument, makeSession } from "./helpers";
 
 describe("versioned local repository", () => {
   it("soft-deletes records and excludes them from lists, stats, streaks, exports, and mandala", () => {
@@ -47,15 +47,67 @@ describe("versioned local repository", () => {
     expect(restored.importAll(JSON.parse(JSON.stringify(backup)))).toEqual(backup);
   });
 
+  it("restores both v1 and v2 backups, migrating v1 sessions unchanged", () => {
+    const saved = makeSession({ id: "v1-session" });
+    const repository = new LocalStorageRepository(new MemoryStorage());
+    expect(repository.importAll({ schemaVersion: 1, sessions: [saved] })).toEqual({
+      schemaVersion: 2,
+      sessions: [saved],
+      commitments: [],
+    });
+    const commitment = makeCommitment({ id: "v2-commitment" });
+    expect(repository.importAll({
+      schemaVersion: 2,
+      sessions: [saved],
+      commitments: [commitment],
+    })).toEqual({
+      schemaVersion: 2,
+      sessions: [saved],
+      commitments: [commitment],
+    });
+  });
+
   it("rejects an invalid backup without replacing existing data", () => {
     const repository = new LocalStorageRepository(new MemoryStorage());
     repository.add(makeSession({ id: "existing" }));
-    expect(() => repository.importAll({ schemaVersion: 2, sessions: [] }))
+    expect(() => repository.importAll({ schemaVersion: 3, sessions: [], commitments: [] }))
       .toThrow("Backup schema is not supported.");
+    expect(() => repository.importAll({
+      schemaVersion: 2,
+      sessions: [],
+      commitments: [{ ...makeCommitment(), days: 0 }],
+    })).toThrow("Backup contains an invalid commitment record.");
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    expect(() => repository.importAll({
+      schemaVersion: 2,
+      sessions: [],
+      commitments: [
+        makeCommitment({ id: "active-a", startDate: today }),
+        makeCommitment({ id: "active-b", startDate: today }),
+      ],
+    })).toThrow("Backup contains more than one active commitment.");
     expect(() => parseSessionDocument({
       schemaVersion: 1,
       sessions: [{ ...makeSession(), date: "not-a-date" }],
     })).toThrow("Backup contains an invalid session record.");
     expect(repository.list().map((session) => session.id)).toEqual(["existing"]);
+  });
+
+  it("allows multiple Sodarshan sessions on one date and enforces one active commitment", () => {
+    const repository = new LocalStorageRepository(new MemoryStorage());
+    repository.add(makeSession({ id: "sodarshan-a", practice: "sodarshan", date: "2026-01-15" }));
+    repository.add(makeSession({ id: "sodarshan-b", practice: "sodarshan", date: "2026-01-15" }));
+    expect(repository.list()).toHaveLength(2);
+
+    const today = new Date();
+    const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    repository.addCommitment(makeCommitment({ startDate: date }));
+    expect(() => repository.addCommitment(makeCommitment({ id: "second", startDate: date })))
+      .toThrow("A Sodarshan commitment is already active.");
+    const active = repository.listCommitments()[0];
+    expect(repository.endCommitment(active.id).endedAt).not.toBeNull();
+    repository.addCommitment(makeCommitment({ id: "next", startDate: date }));
+    expect(repository.listCommitments()).toHaveLength(2);
   });
 });

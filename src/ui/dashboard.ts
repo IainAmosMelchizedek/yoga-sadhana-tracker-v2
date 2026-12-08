@@ -1,5 +1,5 @@
 import { getCurrentCycleDates, getDayStatus } from "../domain/mandala";
-import { calculateJourneyStats } from "../domain/stats";
+import { calculateHomeDashboard } from "../domain/stats";
 import type { Session } from "../domain/types";
 import { byId } from "./dom";
 
@@ -11,25 +11,17 @@ const ROW_SIZES = [2, 4, 6, 8, 8, 6, 4, 2];
  * @returns Nothing.
  */
 export function renderDashboard(sessions: readonly Session[]): void {
-  const active = sessions.filter((session) => session.deletedAt === null);
-  const stats = calculateJourneyStats(active);
+  const home = calculateHomeDashboard(sessions);
+  const { sessions: active, journey: stats } = home;
   byId("year-cycle-info").textContent = `${stats.cycle} of 9`;
   byId("total-sessions").textContent = String(active.length);
   byId("days-remaining").textContent = String(stats.daysLeft);
   byId("cycle-percentage").textContent = `${stats.cyclePercent}%`;
   byId("journey-percentage").textContent = `${stats.journeyPercent}%`;
   byId("cycle-display").textContent = `Day ${stats.dayInCycle} of Cycle ${stats.cycle}`;
-  byId("shambhavi-total").textContent = String(
-    active.filter((session) => session.practice === "shambhavi").length,
-  );
-  byId("isha-total").textContent = String(
-    active.filter((session) => session.practice === "isha").length,
-  );
-  byId("status-message").textContent = stats.practiceDays === 0
-    ? "0 sessions across 0 days of dedicated practice"
-    : stats.practiceDays < 40
-      ? `${active.length} sessions across ${stats.practiceDays} days of dedicated practice`
-      : `${active.length} sessions across ${Math.floor(stats.practiceDays / 40)} completed cycle${Math.floor(stats.practiceDays / 40) > 1 ? "s" : ""} (${stats.practiceDays} days)`;
+  byId("shambhavi-total").textContent = String(home.shambhaviTotal);
+  byId("isha-total").textContent = String(home.ishaTotal);
+  byId("status-message").textContent = home.statusMessage;
   renderMandala(active);
 }
 

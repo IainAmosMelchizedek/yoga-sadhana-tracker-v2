@@ -20,26 +20,50 @@ export function escapeCsvField(value: string): string {
  * @param practice Practice-specific export or the combined export.
  * @returns CSV content with the prototype column names and CRLF rows.
  */
-export function buildCsv(sessions: readonly Session[], practice: Practice | "all"): string {
+export function buildCsv(
+  sessions: readonly Session[],
+  practice: Practice | "all",
+): string {
   const active = sessions.filter(
     (session) => session.deletedAt === null &&
       (practice === "all" || session.practice === practice),
   );
   if (practice === "shambhavi") {
+    const shambhavi = active.filter(
+      (session): session is Extract<Session, { practice: "shambhavi" }> =>
+        session.practice === "shambhavi",
+    );
     return rows(
       ["Date", "Time", "Session Type", "Version", "Notes"],
-      active.map((session) => {
+      shambhavi.map((session) => {
         const { date, time } = displayDateTime(session.datetime);
         return [date, time, session.sessionType, session.version, session.notes];
       }),
     );
   }
   if (practice === "isha") {
+    const isha = active.filter(
+      (session): session is Extract<Session, { practice: "isha" }> =>
+        session.practice === "isha",
+    );
     return rows(
       ["Date", "Time", "Duration", "Notes"],
-      active.map((session) => {
+      isha.map((session) => {
         const { date, time } = displayDateTime(session.datetime);
         return [date, time, session.duration, session.notes];
+      }),
+    );
+  }
+  if (practice === "sodarshan") {
+    const sodarshan = active.filter(
+      (session): session is Extract<Session, { practice: "sodarshan" }> =>
+        session.practice === "sodarshan",
+    );
+    return rows(
+      ["Date", "Time", "Length (minutes)", "Source", "Notes"],
+      sodarshan.map((session) => {
+        const { date, time } = displayDateTime(session.datetime);
+        return [date, time, String(session.lengthMinutes), session.source, session.notes];
       }),
     );
   }
@@ -49,9 +73,12 @@ export function buildCsv(sessions: readonly Session[], practice: Practice | "all
       const { date, time } = displayDateTime(session.datetime);
       const details = session.practice === "shambhavi"
         ? `${session.sessionType} - ${session.version}`
-        : session.duration;
+        : session.practice === "isha"
+          ? session.duration
+          : `${session.lengthMinutes} min`;
       return [
-        session.practice === "shambhavi" ? "Shambhavi" : "Isha Kriya",
+        session.practice === "shambhavi" ? "Shambhavi" :
+          session.practice === "isha" ? "Isha Kriya" : "Sodarshan Chakra Kriya",
         date,
         time,
         details,

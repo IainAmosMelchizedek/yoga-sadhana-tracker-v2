@@ -2,13 +2,14 @@ import { buildCsv } from "../domain/csv";
 import { localDateString, localDateTimeString } from "../domain/dates";
 import { hasShambhaviDuplicate } from "../domain/duplicates";
 import { calculateStreak } from "../domain/stats";
-import type { Practice, Session, SessionChanges } from "../domain/types";
+import type { Commitment, Practice, Session, SessionChanges } from "../domain/types";
 import type { SessionRepository } from "../storage/SessionRepository";
 import { parseSessionDocument } from "../storage/validation";
 import type { SyncProvider } from "../sync/SyncProvider";
 import { byId } from "./dom";
 import { renderDashboard } from "./dashboard";
 import { renderRecentSessions } from "./sessions";
+import { renderCommitments, renderSodarshanGuide, renderSodarshanStats } from "./sodarshan";
 
 /**
  * Coordinates tab controls, session forms, audio logging, and backups.
@@ -20,6 +21,9 @@ export class TrackerApp {
   private shambhaviGuidedType: "morning" | "evening" = "morning";
   private shambhaviGuidedVersion: "full" | "core" = "full";
   private ishaGuidedActive = false;
+  private sodarshanGuidedActive = false;
+  private sodarshanGuidedLength: 16 | 32 | 62 = 16;
+  private selectedSodarshanLength: 16 | 32 | 62 = 16;
 
   /**
    * Receives only repository and sync interfaces so the UI is storage-provider independent.
@@ -50,18 +54,31 @@ export class TrackerApp {
       button.addEventListener("click", this.handleExportClick);
     }
     byId<HTMLButtonElement>("record-isha").addEventListener("click", this.openIshaForm);
+    byId<HTMLButtonElement>("record-sodarshan").addEventListener("click", this.openSodarshanForm);
     byId<HTMLFormElement>("shambhavi-form").addEventListener("submit", this.saveShambhavi);
     byId<HTMLFormElement>("isha-form").addEventListener("submit", this.saveIsha);
+    byId<HTMLFormElement>("sodarshan-form").addEventListener("submit", this.saveSodarshan);
     byId<HTMLFormElement>("edit-form").addEventListener("submit", this.saveEdit);
     byId<HTMLButtonElement>("close-edit").addEventListener("click", this.closeEdit);
     byId<HTMLButtonElement>("start-guided-btn").addEventListener("click", this.startShambhaviGuided);
     byId<HTMLButtonElement>("start-isha-guided-btn").addEventListener("click", this.startIshaGuided);
     byId<HTMLAudioElement>("shambhavi-audio").addEventListener("ended", this.finishShambhaviGuided);
     byId<HTMLAudioElement>("isha-audio").addEventListener("ended", this.finishIshaGuided);
+    byId<HTMLAudioElement>("sodarshan-audio").addEventListener("ended", this.finishSodarshanGuided);
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sodarshan-length]")) {
+      button.addEventListener("click", this.startSodarshanGuided);
+    }
     this.setupAudioStatus("shambhavi-audio");
     this.setupAudioStatus("isha-audio");
+    this.setupAudioStatus("sodarshan-audio");
     byId<HTMLDivElement>("shambhavi-session-list").addEventListener("click", this.handleSessionAction);
     byId<HTMLDivElement>("isha-session-list").addEventListener("click", this.handleSessionAction);
+    byId<HTMLDivElement>("sodarshan-session-list").addEventListener("click", this.handleSessionAction);
+    byId<HTMLButtonElement>("show-commitment-form").addEventListener("click", this.showCommitmentForm);
+    byId<HTMLSelectElement>("commitment-days").addEventListener("change", this.toggleCustomDays);
+    byId<HTMLFormElement>("commitment-form").addEventListener("submit", this.saveCommitment);
+    byId<HTMLDivElement>("commitment-featured").addEventListener("click", this.handleCommitmentAction);
+    renderSodarshanGuide(this.selectedSodarshanLength);
     byId<HTMLButtonElement>("download-backup").addEventListener("click", this.downloadBackup);
     byId<HTMLInputElement>("restore-backup").addEventListener("change", this.restoreBackup);
     this.refresh();
@@ -116,12 +133,25 @@ export class TrackerApp {
   };
 
   /**
-   * Hides both manual forms without discarding entered values.
+   * Opens the manual Sodarshan form with its default length and local current time.
+   * @returns Nothing.
+   */
+  private openSodarshanForm = (): void => {
+    byId<HTMLSelectElement>("sodarshan-length").value = "16";
+    byId<HTMLInputElement>("sodarshan-datetime").value = localDateTimeString(new Date());
+    byId<HTMLFormElement>("sodarshan-form").hidden = false;
+    byId<HTMLFormElement>("sodarshan-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  /**
+   * Hides manual forms without discarding entered values.
    * @returns Nothing.
    */
   private handleCancelClick = (): void => {
     byId<HTMLFormElement>("shambhavi-form").hidden = true;
     byId<HTMLFormElement>("isha-form").hidden = true;
+    byId<HTMLFormElement>("sodarshan-form").hidden = true;
+    byId<HTMLFormElement>("commitment-form").hidden = true;
   };
 
   /**
@@ -188,23 +218,65 @@ export class TrackerApp {
   };
 
   /**
+   * Validates and stores a manually entered Sodarshan session.
+   * @param event Form submission event.
+   * @returns Nothing.
+   */
+  private saveSodarshan = (event: SubmitEvent): void => {
+    event.preventDefault();
+    const lengthMinutes = this.readSodarshanLength(
+      byId<HTMLSelectElement>("sodarshan-length").value,
+    );
+    if (!lengthMinutes) return;
+    const datetime = byId<HTMLInputElement>("sodarshan-datetime").value;
+    const now = new Date();
+    const session: Session = {
+      id: crypto.randomUUID(),
+      practice: "sodarshan",
+      lengthMinutes,
+      date: datetime.slice(0, 10),
+      datetime,
+      notes: byId<HTMLTextAreaElement>("sodarshan-notes").value,
+      source: "manual",
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      deletedAt: null,
+    };
+    if (!this.mutate(() => this.repository.add(session), "Session recorded!")) return;
+    byId<HTMLTextAreaElement>("sodarshan-notes").value = "";
+    byId<HTMLFormElement>("sodarshan-form").hidden = true;
+  };
+
+  /**
    * Opens the edit dialog with values from an active session.
    * @param session Active record to edit.
    * @returns Nothing.
    */
   private openEdit(session: Session): void {
     const shambhavi = session.practice === "shambhavi";
+    const sodarshan = session.practice === "sodarshan";
     byId<HTMLInputElement>("edit-id").value = session.id;
     byId<HTMLInputElement>("edit-practice").value = session.practice;
     byId<HTMLInputElement>("edit-datetime").value = session.datetime;
-    byId<HTMLInputElement>("edit-duration").value = session.duration;
+    byId<HTMLInputElement>("edit-duration").value =
+      session.practice === "isha" ? session.duration : "";
     byId<HTMLTextAreaElement>("edit-notes").value = session.notes;
+    byId<HTMLTextAreaElement>("edit-notes").placeholder = sodarshan
+      ? "Example: 12 pumps per round, building to 16 · deep navel pulls · heat at the root, tension in the solar plexus released · colors behind the eyes"
+      : "";
     byId<HTMLElement>("edit-session-type-group").hidden = !shambhavi;
     byId<HTMLElement>("edit-version-group").hidden = !shambhavi;
-    byId<HTMLSelectElement>("edit-session-type").value = session.sessionType;
-    byId<HTMLSelectElement>("edit-version").value = session.version;
+    byId<HTMLElement>("edit-sodarshan-length-group").hidden = !sodarshan;
+    byId<HTMLElement>("edit-duration").parentElement!.hidden = sodarshan;
+    if (session.practice !== "sodarshan") {
+      byId<HTMLSelectElement>("edit-session-type").value = session.sessionType;
+      byId<HTMLSelectElement>("edit-version").value = session.version;
+    } else {
+      byId<HTMLSelectElement>("edit-sodarshan-length").value = String(session.lengthMinutes);
+    }
     byId<HTMLHeadingElement>("edit-title").textContent =
-      shambhavi ? "Edit Shambhavi Session" : "Edit Isha Kriya Session";
+      shambhavi ? "Edit Shambhavi Session" :
+        sodarshan ? "Edit Sodarshan Session" : "Edit Isha Kriya Session";
     byId<HTMLDialogElement>("edit-dialog").showModal();
   }
 
@@ -227,7 +299,7 @@ export class TrackerApp {
     }
     const sessionType = practice === "shambhavi"
       ? byId<HTMLSelectElement>("edit-session-type").value
-      : current.sessionType;
+      : current.practice !== "sodarshan" ? current.sessionType : "";
     if (
       practice === "shambhavi" &&
       hasShambhaviDuplicate(this.repository.list(), date, sessionType, id)
@@ -238,13 +310,22 @@ export class TrackerApp {
     const changes: SessionChanges = {
       date,
       datetime,
-      sessionType,
-      version: practice === "shambhavi"
-        ? byId<HTMLSelectElement>("edit-version").value
-        : current.version,
-      duration: current.duration,
       notes: byId<HTMLTextAreaElement>("edit-notes").value,
     };
+    if (current.practice === "shambhavi") {
+      changes.sessionType = sessionType;
+      changes.version = byId<HTMLSelectElement>("edit-version").value;
+    } else if (current.practice === "isha") {
+      changes.sessionType = current.sessionType;
+      changes.version = current.version;
+      changes.duration = current.duration;
+    } else {
+      const lengthMinutes = this.readSodarshanLength(
+        byId<HTMLSelectElement>("edit-sodarshan-length").value,
+      );
+      if (!lengthMinutes) return;
+      changes.lengthMinutes = lengthMinutes;
+    }
     if (!this.mutate(() => this.repository.update(id, changes), "Session updated!")) return;
     this.closeEdit();
   };
@@ -325,6 +406,39 @@ export class TrackerApp {
   };
 
   /**
+   * Selects and starts the matching Sodarshan audio track.
+   * @param event Click event from one of the guided length buttons.
+   * @returns Nothing.
+   */
+  private startSodarshanGuided = (event: Event): void => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const lengthMinutes = this.readSodarshanLength(button.dataset.sodarshanLength ?? "");
+    if (!lengthMinutes) return;
+    this.selectedSodarshanLength = lengthMinutes;
+    this.sodarshanGuidedLength = lengthMinutes;
+    this.sodarshanGuidedActive = true;
+    renderSodarshanGuide(lengthMinutes);
+    for (const candidate of document.querySelectorAll<HTMLButtonElement>("[data-sodarshan-length]")) {
+      candidate.textContent = candidate === button
+        ? `Restart ${lengthMinutes}-minute practice`
+        : `Start ${candidate.dataset.sodarshanLength}-minute practice`;
+    }
+    const audio = byId<HTMLAudioElement>("sodarshan-audio");
+    const status = byId<HTMLParagraphElement>("sodarshan-audio-status");
+    status.textContent = `Loading ${lengthMinutes}-minute practice...`;
+    audio.src = `${import.meta.env.BASE_URL}audio/sodarshan-${lengthMinutes}-minutes.mp3`;
+    audio.load();
+    byId<HTMLDivElement>("sodarshan-audio-player-wrapper").classList.add("visible");
+    if ("mediaSession" in navigator && typeof MediaMetadata !== "undefined") {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `Sodarshan Chakra Kriya — ${lengthMinutes} minutes`,
+        artist: "Yoga Sadhana Tracker",
+      });
+    }
+    void audio.play().catch(() => this.playFailed(status));
+  };
+
+  /**
    * Completes a guided Shambhavi session after the recording ends.
    * @returns Nothing.
    */
@@ -389,6 +503,34 @@ export class TrackerApp {
   };
 
   /**
+   * Logs one guided Sodarshan session when the selected track ends.
+   * @returns Nothing.
+   */
+  private finishSodarshanGuided = (): void => {
+    if (!this.sodarshanGuidedActive) return;
+    const now = new Date();
+    const datetime = localDateTimeString(now);
+    const lengthMinutes = this.sodarshanGuidedLength;
+    const session: Session = {
+      id: crypto.randomUUID(),
+      practice: "sodarshan",
+      lengthMinutes,
+      date: localDateString(now),
+      datetime,
+      notes: `Completed via guided practice (${lengthMinutes} min)`,
+      source: "guided",
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      deletedAt: null,
+    };
+    if (!this.mutate(() => this.repository.add(session), "")) return;
+    this.sodarshanGuidedActive = false;
+    const status = byId<HTMLParagraphElement>("sodarshan-audio-status");
+    status.textContent = "✓ Sodarshan session logged!";
+    status.classList.remove("recording");
+  };
+
+  /**
    * Mirrors playback and network errors into the correct accessible audio status.
    * @param audioId ID of the audio element whose events are observed.
    * @returns Nothing.
@@ -407,12 +549,15 @@ export class TrackerApp {
    */
   private handleAudioError = (event: Event): void => {
     const audio = event.currentTarget as HTMLAudioElement;
-    const statusId = audio.id === "shambhavi-audio" ? "audio-status" : "isha-audio-status";
+    const statusId = audio.id === "shambhavi-audio"
+      ? "audio-status"
+      : audio.id === "isha-audio" ? "isha-audio-status" : "sodarshan-audio-status";
     const status = byId<HTMLParagraphElement>(statusId);
     status.textContent = navigator.onLine
       ? "Audio could not be loaded."
       : "Audio needs an internet connection. Connect to the internet and try again.";
     status.classList.remove("recording");
+    if (audio.id === "sodarshan-audio") this.sodarshanGuidedActive = false;
   };
 
   /**
@@ -422,7 +567,9 @@ export class TrackerApp {
    */
   private handleAudioPlay = (event: Event): void => {
     const audio = event.currentTarget as HTMLAudioElement;
-    const statusId = audio.id === "shambhavi-audio" ? "audio-status" : "isha-audio-status";
+    const statusId = audio.id === "shambhavi-audio"
+      ? "audio-status"
+      : audio.id === "isha-audio" ? "isha-audio-status" : "sodarshan-audio-status";
     const status = byId<HTMLParagraphElement>(statusId);
     status.textContent = "Practice in progress... Session will be logged automatically when complete.";
     status.classList.add("recording");
@@ -436,7 +583,9 @@ export class TrackerApp {
   private handleAudioPause = (event: Event): void => {
     const audio = event.currentTarget as HTMLAudioElement;
     if (audio.ended) return;
-    const statusId = audio.id === "shambhavi-audio" ? "audio-status" : "isha-audio-status";
+    const statusId = audio.id === "shambhavi-audio"
+      ? "audio-status"
+      : audio.id === "isha-audio" ? "isha-audio-status" : "sodarshan-audio-status";
     const status = byId<HTMLParagraphElement>(statusId);
     status.textContent = "Paused - Resume to continue";
     status.classList.remove("recording");
@@ -455,6 +604,99 @@ export class TrackerApp {
   }
 
   /**
+   * Opens the optional commitment form when no commitment is active.
+   * @returns Nothing.
+   */
+  private showCommitmentForm = (): void => {
+    const form = byId<HTMLFormElement>("commitment-form");
+    form.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  /**
+   * Shows the custom day-count input only when the custom preset is selected.
+   * @returns Nothing.
+   */
+  private toggleCustomDays = (): void => {
+    byId<HTMLElement>("custom-commitment-days-group").hidden =
+      byId<HTMLSelectElement>("commitment-days").value !== "custom";
+  };
+
+  /**
+   * Creates a commitment from the selected length and preset or validated custom days.
+   * @param event Form submission event.
+   * @returns Nothing.
+   */
+  private saveCommitment = (event: SubmitEvent): void => {
+    event.preventDefault();
+    const lengthMinutes = this.readSodarshanLength(
+      byId<HTMLSelectElement>("commitment-length").value,
+    );
+    if (!lengthMinutes) return;
+    const daysValue = byId<HTMLSelectElement>("commitment-days").value;
+    const days = daysValue === "custom"
+      ? Number(byId<HTMLInputElement>("custom-commitment-days").value)
+      : Number(daysValue);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      window.alert("Commitment days must be a whole number from 1 to 365.");
+      return;
+    }
+    const now = new Date();
+    const commitment: Commitment = {
+      id: crypto.randomUUID(),
+      lengthMinutes,
+      days,
+      startDate: localDateString(now),
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      endedAt: null,
+      deletedAt: null,
+    };
+    try {
+      this.repository.addCommitment(commitment);
+      this.refresh();
+      byId<HTMLFormElement>("commitment-form").hidden = true;
+      window.alert("Commitment started!");
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      window.alert(`Unable to save commitment: ${error.message}`);
+    }
+  };
+
+  /**
+   * Confirms and ends the selected commitment early.
+   * @param event Delegated click event from the commitment panel.
+   * @returns Nothing.
+   */
+  private handleCommitmentAction = (event: Event): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const button = target.closest<HTMLButtonElement>("[data-end-commitment-id]");
+    const id = button?.dataset.endCommitmentId;
+    if (!id || !window.confirm("End this commitment early?")) return;
+    try {
+      this.repository.endCommitment(id);
+      this.refresh();
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      window.alert(`Unable to end commitment: ${error.message}`);
+    }
+  };
+
+  /**
+   * Validates a select value against supported Sodarshan track lengths.
+   * @param value Candidate length string.
+   * @returns A supported length or null after notifying about invalid input.
+   */
+  private readSodarshanLength(value: string): 16 | 32 | 62 | null {
+    if (value === "16") return 16;
+    if (value === "32") return 32;
+    if (value === "62") return 62;
+    window.alert("Choose a valid Sodarshan length.");
+    return null;
+  }
+
+  /**
    * Starts a CSV download using the existing export columns and escaping rules.
    * @param event Click event from an export button.
    * @returns Nothing.
@@ -462,7 +704,7 @@ export class TrackerApp {
   private handleExportClick = (event: Event): void => {
     const button = event.currentTarget as HTMLButtonElement;
     const type = button.dataset.export;
-    if (type !== "shambhavi" && type !== "isha" && type !== "all") return;
+    if (type !== "shambhavi" && type !== "isha" && type !== "sodarshan" && type !== "all") return;
     const sessions = this.repository.list();
     const relevant = type === "all"
       ? sessions
@@ -473,7 +715,8 @@ export class TrackerApp {
     }
     const filename = type === "shambhavi"
       ? "Shambhavi_Sessions"
-      : type === "isha" ? "Isha_Kriya_Sessions" : "Yoga_Sadhana_Complete";
+      : type === "isha" ? "Isha_Kriya_Sessions"
+        : type === "sodarshan" ? "Sodarshan_Sessions" : "Yoga_Sadhana_Complete";
     this.download(buildCsv(sessions, type), filename, "text/csv;charset=utf-8;");
   };
 
@@ -497,7 +740,7 @@ export class TrackerApp {
     const file = input.files?.[0];
     if (!file) return;
     const feedback = byId<HTMLParagraphElement>("backup-feedback");
-    if (!window.confirm("Restore this backup? This replaces all current v2 session data.")) {
+    if (!window.confirm("Restore this backup? This replaces all current session and commitment data.")) {
       input.value = "";
       return;
     }
@@ -561,8 +804,12 @@ export class TrackerApp {
     byId<HTMLElement>("isha-streak").textContent =
       String(calculateStreak(sessions, "isha"));
     const today = localDateString(new Date());
+    const now = new Date();
+    renderSodarshanStats(sessions, now);
+    renderCommitments(this.repository.listCommitments(), sessions, today);
     renderRecentSessions("shambhavi", sessions, today);
     renderRecentSessions("isha", sessions, today);
+    renderRecentSessions("sodarshan", sessions, today);
   }
 
   /**

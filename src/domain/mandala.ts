@@ -46,7 +46,10 @@ export function getDayStatus(date: string, sessions: readonly Session[]): DaySta
  */
 export function getPracticeDates(sessions: readonly Session[]): string[] {
   return [...new Set(
-    sessions.filter((session) => session.deletedAt === null).map((session) => session.date),
+    sessions.filter((session) =>
+      session.deletedAt === null &&
+      (session.practice === "shambhavi" || session.practice === "isha"),
+    ).map((session) => session.date),
   )].sort();
 }
 

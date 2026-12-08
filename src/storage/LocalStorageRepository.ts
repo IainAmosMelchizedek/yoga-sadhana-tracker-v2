@@ -1,4 +1,6 @@
-import type { Session, SessionChanges, SessionDocument } from "../domain/types";
+import type { Commitment, Session, SessionChanges, SessionDocument } from "../domain/types";
+import { isCommitmentActive } from "../domain/sodarshan";
+import { localDateString } from "../domain/dates";
 import { loadOrMigrate, STORAGE_KEYS, type StorageLike } from "./migration";
 import { parseSessionDocument } from "./validation";
 import type { SessionRepository } from "./SessionRepository";
@@ -103,13 +105,72 @@ export class LocalStorageRepository implements SessionRepository {
   }
 
   /**
+   * Returns active and completed commitments, excluding soft-deleted records.
+   * @returns Active commitment records.
+   */
+  listCommitments(): Commitment[] {
+    return this.document.commitments
+      .filter((commitment) => commitment.deletedAt === null)
+      .map((commitment) => ({ ...commitment }));
+  }
+
+  /**
+   * Adds a commitment while enforcing the one-active-commitment rule.
+   * @param commitment New commitment to persist.
+   * @returns Nothing.
+   * @throws Error when another commitment is active or the identifier exists.
+   */
+  addCommitment(commitment: Commitment): void {
+    const today = localDateString(new Date());
+    const active = this.document.commitments.some((record) =>
+      isCommitmentActive(record, today),
+    );
+    if (active) throw new Error("A Sodarshan commitment is already active.");
+    if (this.document.commitments.some((record) => record.id === commitment.id)) {
+      throw new Error(`Commitment ID already exists: ${commitment.id}`);
+    }
+    const next = {
+      ...this.document,
+      commitments: [...this.document.commitments, commitment],
+    };
+    this.persist(next);
+    this.document = next;
+  }
+
+  /**
+   * Sets endedAt on an active commitment without deleting its history.
+   * @param id Identifier of the active commitment.
+   * @returns The ended commitment.
+   * @throws Error when the commitment is missing or storage fails.
+   */
+  endCommitment(id: string): Commitment {
+    const today = localDateString(new Date());
+    const commitment = this.document.commitments.find((record) =>
+      record.id === id && isCommitmentActive(record, today),
+    );
+    if (!commitment) throw new Error("Commitment no longer exists.");
+    const timestamp = new Date().toISOString();
+    const ended = { ...commitment, endedAt: timestamp, updatedAt: timestamp };
+    const next = {
+      ...this.document,
+      commitments: this.document.commitments.map((record) =>
+        record.id === id ? ended : record,
+      ),
+    };
+    this.persist(next);
+    this.document = next;
+    return ended;
+  }
+
+  /**
    * Returns a copy of the complete backup document, including deleted records.
    * @returns A detached schema-versioned document.
    */
   exportAll(): SessionDocument {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       sessions: this.document.sessions.map((session) => ({ ...session })),
+      commitments: this.document.commitments.map((commitment) => ({ ...commitment })),
     };
   }
 

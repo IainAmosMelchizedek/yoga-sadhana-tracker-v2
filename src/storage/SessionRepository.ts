@@ -1,4 +1,4 @@
-import type { Session, SessionChanges, SessionDocument } from "../domain/types";
+import type { Commitment, Session, SessionChanges, SessionDocument } from "../domain/types";
 
 /**
  * Storage boundary used by the UI. A future server-backed implementation plugs in here
@@ -29,6 +29,23 @@ export interface SessionRepository {
    * @returns The session with deletion metadata.
    */
   remove(id: string): Session;
+  /**
+   * Lists commitments that have not been soft-deleted.
+   * @returns Commitment records.
+   */
+  listCommitments(): Commitment[];
+  /**
+   * Adds a commitment while allowing only one unended commitment at a time.
+   * @param commitment New commitment.
+   * @returns Nothing.
+   */
+  addCommitment(commitment: Commitment): void;
+  /**
+   * Ends an active commitment early.
+   * @param id Identifier of the commitment.
+   * @returns The ended commitment.
+   */
+  endCommitment(id: string): Commitment;
   /**
    * Exports the complete versioned document for backup.
    * @returns The schema-versioned document, including tombstones.

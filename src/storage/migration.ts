@@ -1,5 +1,5 @@
 import { isLocalDate, localDateTimeString } from "../domain/dates";
-import type { Practice, Session, SessionDocument } from "../domain/types";
+import type { Session, SessionDocument } from "../domain/types";
 import { parseSessionDocument } from "./validation";
 
 /** Minimal storage contract used by migration tests and the local repository. */
@@ -31,7 +31,7 @@ export const STORAGE_KEYS = {
  * Loads v2 data or performs the one-time, non-destructive prototype migration.
  * @param storage Browser-like key/value storage.
  * @param now Current time used when an old record has no valid timestamp.
- * @returns The validated current document or the newly migrated v1 document.
+ * @returns The validated current document or newly migrated legacy document.
  */
 export function loadOrMigrate(
   storage: StorageLike,
@@ -40,6 +40,9 @@ export function loadOrMigrate(
   const existing = storage.getItem(STORAGE_KEYS.document);
   if (existing !== null) {
     const document = parseSessionDocument(JSON.parse(existing));
+    if (JSON.stringify(JSON.parse(existing)) !== JSON.stringify(document)) {
+      storage.setItem(STORAGE_KEYS.document, JSON.stringify(document));
+    }
     if (storage.getItem(STORAGE_KEYS.migrated) !== "true") {
       storage.setItem(STORAGE_KEYS.migrated, "true");
     }
@@ -52,7 +55,7 @@ export function loadOrMigrate(
         ...readLegacy(storage.getItem(STORAGE_KEYS.oldShambhavi), "shambhavi", now),
         ...readLegacy(storage.getItem(STORAGE_KEYS.oldIsha), "isha", now),
       ];
-  const document: SessionDocument = { schemaVersion: 1, sessions };
+  const document: SessionDocument = { schemaVersion: 2, sessions, commitments: [] };
   storage.setItem(STORAGE_KEYS.document, JSON.stringify(document));
   storage.setItem(STORAGE_KEYS.migrated, "true");
   return document;
@@ -65,7 +68,7 @@ export function loadOrMigrate(
  * @param now Current time used for migrated timestamps.
  * @returns Valid converted sessions, excluding only confirmed seed entries.
  */
-function readLegacy(raw: string | null, practice: Practice, now: Date): Session[] {
+function readLegacy(raw: string | null, practice: "shambhavi" | "isha", now: Date): Session[] {
   if (!raw) return [];
   let parsed: unknown;
   try {
@@ -99,24 +102,30 @@ function readLegacy(raw: string | null, practice: Practice, now: Date): Session[
       ? legacy.timestamp
       : migratedAt;
     const datetime = legacy.datetime as string;
-    const record: Session = {
+    const common = {
       id: String(legacy.id),
-      practice,
       date: legacyDate,
       datetime,
-      sessionType: practice === "isha" ? "daily" :
-        (typeof legacy.sessionType === "string" ? legacy.sessionType : "morning"),
-      version: practice === "shambhavi" && typeof legacy.version === "string"
-        ? legacy.version
-        : "",
-      duration: practice === "isha" && typeof legacy.duration === "string"
-        ? legacy.duration
-        : "",
       notes: typeof legacy.notes === "string" ? legacy.notes : "",
       createdAt: oldTimestamp,
       updatedAt: oldTimestamp,
       deletedAt: null,
     };
+    const record: Session = practice === "shambhavi"
+      ? {
+          ...common,
+          practice,
+          sessionType: typeof legacy.sessionType === "string" ? legacy.sessionType : "morning",
+          version: typeof legacy.version === "string" ? legacy.version : "",
+          duration: "",
+        }
+      : {
+          ...common,
+          practice,
+          sessionType: "daily",
+          version: "",
+          duration: typeof legacy.duration === "string" ? legacy.duration : "",
+        };
     return [record];
   });
 }

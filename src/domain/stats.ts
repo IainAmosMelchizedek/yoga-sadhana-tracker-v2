@@ -18,6 +18,20 @@ export interface JourneyStats {
   practiceDays: number;
 }
 
+/** Home-only values used by the dashboard and its status message. */
+export interface HomeDashboardData {
+  /** Active Shambhavi and Isha sessions used for every Home count. */
+  sessions: Session[];
+  /** Cycle and journey numbers derived from Home practice dates. */
+  journey: JourneyStats;
+  /** Active Shambhavi count. */
+  shambhaviTotal: number;
+  /** Active Isha count. */
+  ishaTotal: number;
+  /** Existing dashboard status copy. */
+  statusMessage: string;
+}
+
 /**
  * Calculates the 40-day cycle and nine-cycle journey progression.
  * @param sessions Active and deleted records to analyze; deleted records are ignored.
@@ -76,4 +90,37 @@ export function calculateStreak(
  */
 export function activeSessions(sessions: readonly Session[]): Session[] {
   return sessions.filter((session) => session.deletedAt === null);
+}
+
+/**
+ * Filters active Shambhavi and Isha records for the established Home dashboard.
+ * @param sessions Active and deleted practice records.
+ * @returns Active Home dashboard sessions, excluding independent practice types.
+ */
+export function homeSessions(sessions: readonly Session[]): Session[] {
+  return sessions.filter((session) =>
+    session.deletedAt === null &&
+    (session.practice === "shambhavi" || session.practice === "isha"),
+  );
+}
+
+/**
+ * Calculates all Home dashboard outputs from Shambhavi and Isha sessions only.
+ * @param sessions Active and deleted practice records.
+ * @returns Home session list, journey values, practice totals, and status text.
+ */
+export function calculateHomeDashboard(
+  sessions: readonly Session[],
+): HomeDashboardData {
+  const active = homeSessions(sessions);
+  const journey = calculateJourneyStats(active);
+  const shambhaviTotal = active.filter((session) => session.practice === "shambhavi").length;
+  const ishaTotal = active.filter((session) => session.practice === "isha").length;
+  const completedCycles = Math.floor(journey.practiceDays / 40);
+  const statusMessage = journey.practiceDays === 0
+    ? "0 sessions across 0 days of dedicated practice"
+    : journey.practiceDays < 40
+      ? `${active.length} sessions across ${journey.practiceDays} days of dedicated practice`
+      : `${active.length} sessions across ${completedCycles} completed cycle${completedCycles > 1 ? "s" : ""} (${journey.practiceDays} days)`;
+  return { sessions: active, journey, shambhaviTotal, ishaTotal, statusMessage };
 }

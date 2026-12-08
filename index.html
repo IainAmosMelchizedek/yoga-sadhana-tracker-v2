@@ -17,6 +17,7 @@
           <button class="nav-tab active" id="tab-home" role="tab" aria-selected="true" aria-controls="home" data-tab="home">Home</button>
           <button class="nav-tab" id="tab-shambhavi" role="tab" aria-selected="false" aria-controls="shambhavi" data-tab="shambhavi">Shambhavi Mahamudra</button>
           <button class="nav-tab" id="tab-isha" role="tab" aria-selected="false" aria-controls="isha" data-tab="isha">Isha Kriya</button>
+          <button class="nav-tab" id="tab-sodarshan" role="tab" aria-selected="false" aria-controls="sodarshan" data-tab="sodarshan">Sodarshan Chakra Kriya</button>
         </div>
       </nav>
       <main class="main-content">
@@ -56,6 +57,7 @@
             <div class="button-row">
               <button class="button" type="button" data-export="shambhavi">Export Shambhavi Data</button>
               <button class="button" type="button" data-export="isha">Export Isha Kriya Data</button>
+              <button class="button" type="button" data-export="sodarshan">Export Sodarshan Data</button>
               <button class="button secondary" type="button" data-export="all">Export All Data</button>
             </div>
             <div class="backup-controls">
@@ -126,6 +128,72 @@
             <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="isha-session-list"></div></section>
           </section>
         </section>
+        <section id="sodarshan" class="tab-panel" role="tabpanel" aria-labelledby="tab-sodarshan" hidden>
+          <section class="panel practice-panel">
+            <h2>Sodarshan Chakra Kriya</h2>
+            <section class="panel guided-section">
+              <h3>Guided practice</h3>
+              <p class="muted centered">When the track finishes, your session is automatically recorded.</p>
+              <div class="button-row sodarshan-guided-buttons">
+                <button class="button" type="button" data-sodarshan-length="16">Start 16-minute practice</button>
+                <button class="button" type="button" data-sodarshan-length="32">Start 32-minute practice</button>
+                <button class="button" type="button" data-sodarshan-length="62">Start 62-minute practice</button>
+              </div>
+              <div class="audio-controls">
+                <div class="audio-player-wrapper" id="sodarshan-audio-player-wrapper"><audio id="sodarshan-audio" controls preload="none"></audio></div>
+                <p class="audio-status" id="sodarshan-audio-status" role="status" aria-live="polite"></p>
+              </div>
+            </section>
+            <section class="panel manual-section">
+              <h3>Record a session manually</h3>
+              <div class="button-row"><button class="button" id="record-sodarshan" type="button">Record Sodarshan session</button></div>
+              <form class="session-form" id="sodarshan-form" hidden>
+                <h3>Record Session Details</h3>
+                <div class="form-group"><label for="sodarshan-length">Length</label><select id="sodarshan-length"><option value="16">16 minutes</option><option value="32">32 minutes</option><option value="62">62 minutes</option></select></div>
+                <div class="form-group"><label for="sodarshan-datetime">Date &amp; time</label><input id="sodarshan-datetime" type="datetime-local" required /></div>
+                <div class="form-group"><label for="sodarshan-notes">Notes</label><textarea id="sodarshan-notes" placeholder="Example: 12 pumps per round, building to 16 · deep navel pulls · heat at the root, tension in the solar plexus released · colors behind the eyes"></textarea></div>
+                <div class="button-row"><button class="button" type="submit">Save Session</button><button class="button secondary" type="button" data-cancel>Cancel</button></div>
+              </form>
+            </section>
+            <section class="panel sodarshan-stats-section">
+              <h3>Stats</h3>
+              <div class="stat-grid sodarshan-stat-grid">
+                <article class="stat-card"><p class="stat-number" id="sodarshan-streak"></p><p class="stat-label">Day Consecutive Streak</p></article>
+                <article class="stat-card"><p class="stat-number" id="sodarshan-total-sessions"></p><p class="stat-label">Total Sessions</p></article>
+                <article class="stat-card"><p class="stat-number" id="sodarshan-total-minutes"></p><p class="stat-label">Total Minutes</p></article>
+                <article class="stat-card"><p class="stat-number" id="sodarshan-last-date"></p><p class="stat-label">Last Session</p></article>
+              </div>
+              <div class="sodarshan-length-totals">
+                <p>16 minutes: <strong id="sodarshan-count-16"></strong></p>
+                <p>32 minutes: <strong id="sodarshan-count-32"></strong></p>
+                <p>62 minutes: <strong id="sodarshan-count-62"></strong></p>
+              </div>
+            </section>
+            <section class="panel progression-section">
+              <h3>Progression</h3>
+              <div class="progression-steps" id="sodarshan-progression"></div>
+            </section>
+            <section class="panel commitment-section">
+              <h3>Commitment (optional)</h3>
+              <div id="commitment-featured"></div>
+              <div class="button-row"><button class="button" id="show-commitment-form" type="button">Start a commitment</button></div>
+              <form class="session-form" id="commitment-form" hidden>
+                <h4>Commitment details</h4>
+                <div class="form-group"><label for="commitment-length">Length</label><select id="commitment-length"><option value="16">16 minutes</option><option value="32">32 minutes</option><option value="62">62 minutes</option></select></div>
+                <div class="form-group"><label for="commitment-days">Days</label><select id="commitment-days"><option value="40">40 days</option><option value="90">90 days</option><option value="custom">Custom</option></select></div>
+                <div class="form-group" id="custom-commitment-days-group" hidden><label for="custom-commitment-days">Custom days (1–365)</label><input id="custom-commitment-days" type="number" min="1" max="365" value="40" /></div>
+                <div class="button-row"><button class="button" type="submit">Begin commitment</button><button class="button secondary" type="button" data-cancel>Cancel</button></div>
+              </form>
+              <div class="past-commitments"><h4>Past commitments</h4><div id="past-commitments"></div></div>
+            </section>
+            <details class="panel how-practice-section" id="sodarshan-how-practice">
+              <summary id="sodarshan-how-practice-summary"></summary>
+              <div class="sodarshan-timetable" id="sodarshan-timetable"></div>
+              <div class="sodarshan-guide" id="sodarshan-guide"></div>
+            </details>
+            <section class="panel manage-section"><h3>Manage Recent Sessions (Last 3 Days)</h3><div class="session-list" id="sodarshan-session-list"></div></section>
+          </section>
+        </section>
       </main>
       <footer class="app-footer">
         <p>© 2027 Iain Melchizedek.</p>
@@ -140,6 +208,7 @@
         <div class="form-group"><label for="edit-datetime">Date &amp; Time</label><input id="edit-datetime" type="datetime-local" required /></div>
         <div class="form-group" id="edit-session-type-group"><label for="edit-session-type">Session Type</label><select id="edit-session-type"><option value="morning">Morning Practice (MS)</option><option value="evening">Evening Practice (ES)</option></select></div>
         <div class="form-group" id="edit-version-group"><label for="edit-version">Practice Version</label><select id="edit-version"><option value="full">Full Practice (40 min with preparatory asanas)</option><option value="core">Core Practice (21 min without preparatory asanas)</option></select></div>
+        <div class="form-group" id="edit-sodarshan-length-group" hidden><label for="edit-sodarshan-length">Length</label><select id="edit-sodarshan-length"><option value="16">16 minutes</option><option value="32">32 minutes</option><option value="62">62 minutes</option></select></div>
         <div class="form-group"><label for="edit-duration">Session Duration</label><input id="edit-duration" type="text" readonly /></div>
         <div class="form-group"><label for="edit-notes">Notes</label><textarea id="edit-notes"></textarea></div>
         <div class="button-row"><button class="button" type="submit">Save Changes</button><button class="button secondary" id="close-edit" type="button">Cancel</button></div>
